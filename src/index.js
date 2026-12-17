@@ -1,4 +1,4 @@
-import { application } from "express";
+import  app  from "./app.js"
 import connectDB from "../db/index.js";
 import dotenv from "dotenv";
 
@@ -17,3 +17,5 @@ connectDB()
     .catch((err)=>{
         console.log("MONGODB connection failed",err)
     })
+
+    
