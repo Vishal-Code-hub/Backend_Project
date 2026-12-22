@@ -1,4 +1,4 @@
-import {v2 as cloudinary}  from cloudinary;
+import {v2 as cloudinary}  from "cloudinary";
 
 import fs from "fs"; // filesystem
 
@@ -8,8 +8,8 @@ import fs from "fs"; // filesystem
 
    cloudinary.config({ 
         cloud_name: process.env.CLOUDINARY_CLOUD_NAME, 
-        api_key: pocess.env.CLOUDINARY_API_KEY,  
-        api_secret: Pocess.env.CLOUDINARY_API_SECRET  // Click 'View API Keys' above to copy your API secret
+        api_key: process.env.CLOUDINARY_API_KEY,  
+        api_secret: process.env.CLOUDINARY_API_SECRET  // Click 'View API Keys' above to copy your API secret
     });
 
   
