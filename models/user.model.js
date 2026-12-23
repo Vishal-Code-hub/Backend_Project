@@ -4,7 +4,7 @@ import jwt from "jsonwebtoken";
 
 const userSchema=new Schema(
     {
-        usename:{
+        username:{
             type: String,
             required:true,
             unique:true,
@@ -52,10 +52,9 @@ const userSchema=new Schema(
 
 
 userSchema.pre("save",async function(next) {
-    if(!this.isModified("password")) return next();
+    if(!this.isModified("password")) return ;
      
-    this.password =  await bcrpty.hash(this.password,10)
-    next()
+    this.password =  await bcrpty.hash(this.password,10);
 })
 
 userSchema.methods.isPassordCorrect = async function(password) {
