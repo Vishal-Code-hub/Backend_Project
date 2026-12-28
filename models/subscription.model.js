@@ -17,3 +17,11 @@ const subcriptionsSchema = new Schema({
 
 
 export const Subscription = mongoose.model("Subcription",subcriptionSchema)
+    
+   
+  
+ 
+ 
+    
+        
+    
