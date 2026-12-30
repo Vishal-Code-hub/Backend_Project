@@ -6,8 +6,11 @@ import ApiError from "../utils/ApiError.js";
 import { User } from "../models/user.model.js";
 import { uploadOnCloudinary } from "../utils/cloudinary.js";
 import ApiResponse from "../utils/ApiResponse.js";
+import mongoose from "mongoose";
+// import jwt from "jsonwebtoken;"
 // import bcrypt from "bcrypt";
 import bcrypt from "bcrypt";
+import jwt from "jsonwebtoken";
 // import { JsonWebTokenError } from "jsonwebtoken";
 
 
@@ -22,7 +25,7 @@ const generateAccessAndRefreshTokens=async(userId)=>{
              return {accessToken,refreshToken}
     }
     catch(error){
-           console.log("Actual Error:", error);
+        //    console.log("Actual Error:", error);
             throw new ApiError(500, 
                 "something went wrong while generating refresh and access token");
     }
@@ -117,8 +120,11 @@ const loginUser = asyncHandler(async ( req,res)=>{
     //access and referesh token
     //send cookie
         const {email,username,password}= req.body
+        // console.log("Request body:", req.body);
+
+        // const { email, username, password } = req.body || {};
          
-        if(!(username || email)){
+        if(!username && !email){
             throw new ApiError(400, "username or email is required")
 
         }
@@ -139,7 +145,7 @@ const loginUser = asyncHandler(async ( req,res)=>{
 
          const {accessToken,refreshToken}=await generateAccessAndRefreshTokens(user._id);
 
-           const loggedInUser = await User.findById(user._Id).
+           const loggedInUser = await User.findById(user._id).
            select("-password -refreshToken")
            
            const options = {
@@ -165,8 +171,8 @@ const loginUser = asyncHandler(async ( req,res)=>{
      const logoutUser =asyncHandler(async(req,res)=>{
        await  User.findByIdAndUpdate(
         req.user._id,{
-            $set:{
-                refreshToken:undefined
+            $unset:{
+                refreshToken:1 // this remove the feilds from documents
             }
         },
         {
@@ -179,7 +185,7 @@ const loginUser = asyncHandler(async ( req,res)=>{
            }
 
            return res.status(200)
-            .clearCookie("accessToken,options")
+            .clearCookie("accessToken",options)
             .clearCookie("refreshToken",options)
             .json(new ApiResponse(200,{}, "user logged out"))
            
@@ -189,7 +195,7 @@ const loginUser = asyncHandler(async ( req,res)=>{
         const incomingRefreshToken =
          req.cookies.refreshToken || req.body.refreshToken
 
-         if(incomingRefreshToken){
+         if(!incomingRefreshToken){
             throw new ApiError(401, "Unauthorized request")
          }
          try{
@@ -203,7 +209,7 @@ const loginUser = asyncHandler(async ( req,res)=>{
             throw new ApiError(401, " Invalid refresh Token")
          }
 
- if(!incomingRefreshToken!== user?.refreshToken){
+ if(incomingRefreshToken!== user?.refreshToken){
     throw new ApiError(401, "RefreshToken is Expired or used")
  }
 
@@ -211,7 +217,7 @@ const loginUser = asyncHandler(async ( req,res)=>{
     httpOnly:true,
     secure:true
  }
-            const {accessToken,newrefreshToken}=
+            const {accessToken,refreshToken:newrefreshToken}=
             await generateAccessAndRefreshTokens(user._id)
 
          return res
@@ -230,10 +236,72 @@ const loginUser = asyncHandler(async ( req,res)=>{
         }
 
      })
+   
+// const refreshAccessToken = asyncHandler(async (req, res) => {
+
+//     const incomingRefreshToken =
+//         req.cookies.refreshToken || req.body.refreshToken;
+
+//     if (!incomingRefreshToken) {
+//         throw new ApiError(401, "Unauthorized request");
+//     }
+
+//     try {
+//         const decodedToken = jwt.verify(
+//             incomingRefreshToken,
+//             process.env.REFRESH_TOKEN_SECRET
+//         );
+
+//         const user = await User.findById(decodedToken?._id);
+
+//         if (!user) {
+//             throw new ApiError(401, "Invalid refresh token");
+//         }
+
+//         if (incomingRefreshToken !== user.refreshToken) {
+//             throw new ApiError(401, "Refresh token is expired or used");
+//         }
+
+//         const { accessToken, refreshToken: newRefreshToken } =
+//             await generateAccessAndRefreshTokens(user._id);
+
+//         const options = {
+//             httpOnly: true,
+//             secure: true
+//         };
+
+//         return res
+//             .status(200)
+//             .cookie("accessToken", accessToken, options)
+//             .cookie("refreshToken", newRefreshToken, options)
+//             .json(
+//                 new ApiResponse(
+//                     200,
+//                     {
+//                         accessToken,
+//                         refreshToken: newRefreshToken
+//                     },
+//                     "Access token refreshed successfully"
+//                 )
+//             );
+
+//     } catch (error) {
+
+//         if (error instanceof ApiError) {
+//             throw error;
+//         }
+
+//         throw new ApiError(
+//             401,
+//             error?.message || "Invalid refresh token"
+//         );
+//     }
+// });
+
 
  const changeCurrentPassword= asyncHandler(async(req,res)=>{
     
-     const {oldPassword,newPassword}= req.body
+     const {oldPassword,newPassword}= req.body || {};
       
      const user= await User.findById(req.user?._id)
      const isPasswordCorrect = await user.isPasswordCorrect(oldPassword)
@@ -250,8 +318,10 @@ const loginUser = asyncHandler(async ( req,res)=>{
 
 )
 
+
+
 const getCurrentUser =asyncHandler(async(req,res)=>{
-    return resizeBy.status(200)
+    return res.status(200)
     .json(200, req.user, "current user fetched succesfully")
 
 })
@@ -261,7 +331,7 @@ const updateAccountDetails=asyncHandler(async(req,res)=>{
     if(!fullName || !email){
         throw  new ApiError(400, "All Field are required")
     }
-    User.findByIdAndUpdate(req.user?._id,
+    const user= await  User.findByIdAndUpdate(req.user?._id,
         {
             $set:{
                 fullName,
@@ -271,7 +341,7 @@ const updateAccountDetails=asyncHandler(async(req,res)=>{
         {new:true}
     ).select("-password")
     return res.status(200)
-    .json(new ApiResponse(200,User,"Account details update successfully"))
+    .json(new ApiResponse(200,user,"Account details update successfully"))
 })
 
     const updateUserAvatar = asyncHandler(async(req,res)=>{
@@ -332,82 +402,92 @@ const updateAccountDetails=asyncHandler(async(req,res)=>{
     })
 
 
-    const getUserChannelProfile = asyncHandler(async(req,res)=>{
 
-        const {username}= req.params
-            if(!username?.trim()){
-                 throw new ApiError(400, "username is missing")
+const getUserChannelProfile = asyncHandler(async (req, res) => {
+
+    const { username } = req.params;
+
+    if (!username?.trim()) {
+        throw new ApiError(400, "Username is missing");
+    }
+
+    console.log("Username from URL:", username);
+
+const existingUser = await User.findOne({
+    username: username.toLowerCase()
+});
+
+console.log("Existing user:", existingUser);
+
+    const channel = await User.aggregate([
+        {
+            $match: {
+                username: username.toLowerCase()
             }
-
-        const channel = await user.aggregate([
-            {
-                $match:{
-                    username:username?.toLowerCase()
-
-                }
-            },
-            {
-                $lookup:{
-                    from: " subscriptions",
-                    localField: "_id",
-                    foriegnFeild: "channel",
-                    as: "subscribers"
-                }
-            },
-            {
-                $lookup:{
-                       from: " subscriptions",
-                    localField: "_id",
-                    foriegnFeild: "subscriber",
-                    as: "subscribedTo"
-                }
+        },
+        {
+            $lookup: {
+                from: "subscriptions",
+                localField: "_id",
+                foreignField: "channel",
+                as: "subscribers"
+            }
+        },
+        {
+            $lookup: {
+                from: "subscriptions",
+                localField: "_id",
+                foreignField: "subscriber",
+                as: "subscribedTo"
+            }
+        },
+        {
+            $addFields: {
+                subscribersCount: {
+                    $size: "$subscribers"
                 },
-                {
-                 $adFeilds:{
-                        subscribersCount:{
-                            $size:"$subcribers"
-                        },
-                        channelsubcribedToCount:{
-                           $size: "$subscribedTo"
-                        
-                        },
-                        isSubscribed:{
-                            $cond:{
-                                if:{$in: [req.user?._id, "$subscribers.subscriber"]},
-                                then: true,
-                                else: false
-                            }
-
-                        }
-                    }
+                channelsSubscribedToCount: {
+                    $size: "$subscribedTo"
                 },
-                {
-                    $project: {
-                        fullName:1,
-                        username:1,
-                        subscribersCount:1,
-                        channelsSubcribedToCount:1,
-                        isSubcribed:1,
-                        avatar:1,
-                        coverImage:1,
-                        email:1
+                isSubscribed: {
+                    $cond: {
+                        if: {
+                            $in: [req.user?._id, "$subscribers.subscriber"]
+                        },
+                        then: true,
+                        else: false
                     }
                 }
-            
-        ])
-
-        if(!channel?.length){
-            throw new ApiError(404, "channel does not exist")
+            }
+        },
+        {
+            $project: {
+                fullName: 1,
+                username: 1,
+                subscribersCount: 1,
+                channelsSubscribedToCount: 1,
+                isSubscribed: 1,
+                avatar: 1,
+                coverImage: 1
+            }
         }
+    ]);
 
-        return res
-        .status(200)
-        .json(
-            new ApiResponse(200, channel[0], 
-                "User channel fetched successfully")
+    if (!channel?.length) {
+        throw new ApiError(404, "Channel does not exist");
+    }
+
+    return res.status(200).json(
+        new ApiResponse(
+            200,
+            channel[0],
+            "User channel fetched successfully"
         )
+    );
+});
 
-    })
+
+       
 
     const  getWatchHistory = asyncHandler(async(req,res)=>{
         const user = await User.aggregate([
