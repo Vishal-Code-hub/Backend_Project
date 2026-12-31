@@ -37,7 +37,7 @@ const registerUser = asyncHandler(async (req, res) => {
     if ([fullName, email, username, password].some(
         (field) => !field || field.trim() === ""
     )) {
-        throw new ApiError(400, "All fields are required");
+        throw new ApiError(400, "All fields are required"); // added the  fo no reason
     }
 
     // 3. Check if user already exists
